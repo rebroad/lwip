@@ -179,7 +179,12 @@ typedef void (*tcp_extarg_callback_pcb_destroyed_fn)(u8_t id, void *data);
  * @param cpcb the newly allocated connection pcb
  * @return ERR_OK if OK, any error if connection should be dropped
  */
-typedef err_t (*tcp_extarg_callback_passive_open_fn)(u8_t id, struct tcp_pcb_listen *lpcb, struct tcp_pcb *cpcb);
+typedef err_t (*tcp_extarg_callback_passive_open_fn)(u8_t id, struct tcp_pcb_listen *lpcb,
+                                                     struct tcp_pcb *cpcb);
+
+/** Additional passive-open callback that can inspect the packet which created the connection. */
+typedef err_t (*tcp_extarg_callback_passive_open_with_packet_fn)(u8_t id, struct tcp_pcb_listen *lpcb,
+                                                                 struct tcp_pcb *cpcb, const struct pbuf *p);
 
 /** A table of callback functions that is invoked for ext arguments */
 struct tcp_ext_arg_callbacks {
@@ -187,6 +192,8 @@ struct tcp_ext_arg_callbacks {
   tcp_extarg_callback_pcb_destroyed_fn destroy;
   /** @ref tcp_extarg_callback_passive_open_fn */
   tcp_extarg_callback_passive_open_fn passive_open;
+  /** @ref tcp_extarg_callback_passive_open_with_packet_fn */
+  tcp_extarg_callback_passive_open_with_packet_fn passive_open_with_packet;
 };
 
 #define LWIP_TCP_PCB_NUM_EXT_ARG_ID_INVALID 0xFF

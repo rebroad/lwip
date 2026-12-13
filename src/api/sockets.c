@@ -2752,6 +2752,30 @@ lwip_getpeername(int s, struct sockaddr *name, socklen_t *namelen)
 }
 
 int
+lwip_getpeerinfo(int s, uint64_t *peer_node_id, unsigned int *observed_hops)
+{
+  struct lwip_sock *sock;
+  if (peer_node_id == NULL || observed_hops == NULL) {
+    return -1;
+  }
+  sock = get_socket(s);
+  if (!sock) {
+    return -1;
+  }
+  if (NETCONNTYPE_GROUP(netconn_type(sock->conn)) != NETCONN_TCP) {
+    sock_set_errno(sock, EOPNOTSUPP);
+    done_socket(sock);
+    return -1;
+  }
+  LOCK_TCPIP_CORE();
+  netconn_get_authenticated_peer_info(sock->conn, peer_node_id, observed_hops);
+  UNLOCK_TCPIP_CORE();
+  sock_set_errno(sock, 0);
+  done_socket(sock);
+  return 0;
+}
+
+int
 lwip_getsockname(int s, struct sockaddr *name, socklen_t *namelen)
 {
   return lwip_getaddrname(s, name, namelen, 1);

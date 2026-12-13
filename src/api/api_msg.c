@@ -49,6 +49,7 @@
 #include "lwip/raw.h"
 
 #include "lwip/memp.h"
+#include "lwip/mem.h"
 #include "lwip/igmp.h"
 #include "lwip/dns.h"
 #include "lwip/mld6.h"
@@ -64,6 +65,49 @@
 } else { \
   netconn_clear_flags(conn, NETCONN_FLAG_IN_NONBLOCKING_CONNECT); }} while(0)
 #define IN_NONBLOCKING_CONNECT(conn) netconn_is_flag_set(conn, NETCONN_FLAG_IN_NONBLOCKING_CONNECT)
+
+#if LWIP_TCP && LWIP_TCP_PCB_NUM_EXT_ARGS > 0
+static u8_t authenticated_peer_node_id_ext_arg = LWIP_TCP_PCB_NUM_EXT_ARG_ID_INVALID;
+struct authenticated_peer_info {
+  uint64_t node_id;
+  unsigned int observed_hops;
+};
+static err_t authenticated_peer_node_id_passive_open_with_packet(u8_t id, struct tcp_pcb_listen *lpcb,
+                                                                 struct tcp_pcb *cpcb, const struct pbuf *p);
+
+static void authenticated_peer_node_id_destroy(u8_t id, void *data)
+{
+  LWIP_UNUSED_ARG(id);
+  if (data != NULL) {
+    mem_free(data);
+  }
+}
+
+static const struct tcp_ext_arg_callbacks authenticated_peer_node_id_callbacks = {
+  authenticated_peer_node_id_destroy,
+  NULL,
+  authenticated_peer_node_id_passive_open_with_packet
+};
+
+static err_t authenticated_peer_node_id_passive_open_with_packet(u8_t id, struct tcp_pcb_listen *lpcb,
+                                                                 struct tcp_pcb *cpcb, const struct pbuf *p)
+{
+  struct authenticated_peer_info *peer_info;
+  LWIP_UNUSED_ARG(lpcb);
+  if ((p == NULL) || (p->authenticated_peer_node_id == 0)) {
+    return ERR_OK;
+  }
+  peer_info = (struct authenticated_peer_info *)mem_malloc(sizeof(*peer_info));
+  if (peer_info == NULL) {
+    return ERR_MEM;
+  }
+  peer_info->node_id = p->authenticated_peer_node_id;
+  peer_info->observed_hops = p->authenticated_peer_hops;
+  tcp_ext_arg_set_callbacks(cpcb, id, &authenticated_peer_node_id_callbacks);
+  tcp_ext_arg_set(cpcb, id, peer_info);
+  return ERR_OK;
+}
+#endif
 
 #if LWIP_NETCONN_FULLDUPLEX
 #define NETCONN_MBOX_VALID(conn, mbox) (sys_mbox_valid(mbox) && ((conn->flags & NETCONN_FLAG_MBOXINVALID) == 0))
@@ -1485,6 +1529,13 @@ lwip_netconn_do_listen(void *m)
           if (lpcb == NULL) {
             /* in this case, the old pcb is still allocated */
           } else {
+#if LWIP_TCP_PCB_NUM_EXT_ARGS > 0
+            if (authenticated_peer_node_id_ext_arg == LWIP_TCP_PCB_NUM_EXT_ARG_ID_INVALID) {
+              authenticated_peer_node_id_ext_arg = tcp_ext_arg_alloc_id();
+            }
+            tcp_ext_arg_set_callbacks((struct tcp_pcb *)lpcb, authenticated_peer_node_id_ext_arg,
+                                      &authenticated_peer_node_id_callbacks);
+#endif
             /* delete the recvmbox and allocate the acceptmbox */
             if (sys_mbox_valid(&msg->conn->recvmbox)) {
               /** @todo: should we drain the recvmbox here? */
@@ -1524,6 +1575,29 @@ lwip_netconn_do_listen(void *m)
   TCPIP_APIMSG_ACK(msg);
 }
 #endif /* LWIP_TCP */
+
+void netconn_get_authenticated_peer_info(struct netconn *conn, uint64_t *node_id, unsigned int *observed_hops)
+{
+  struct authenticated_peer_info *peer_info;
+  if (node_id == NULL || observed_hops == NULL) {
+    return;
+  }
+  *node_id = 0;
+  *observed_hops = 0;
+#if LWIP_TCP && LWIP_TCP_PCB_NUM_EXT_ARGS > 0
+  if ((conn == NULL) || (NETCONNTYPE_GROUP(conn->type) != NETCONN_TCP) ||
+      (conn->pcb.tcp == NULL) || (authenticated_peer_node_id_ext_arg == LWIP_TCP_PCB_NUM_EXT_ARG_ID_INVALID)) {
+    return;
+  }
+  peer_info = (struct authenticated_peer_info *)tcp_ext_arg_get(conn->pcb.tcp, authenticated_peer_node_id_ext_arg);
+  if (peer_info != NULL) {
+    *node_id = peer_info->node_id;
+    *observed_hops = peer_info->observed_hops;
+  }
+#else
+  LWIP_UNUSED_ARG(conn);
+#endif
+}
 
 /**
  * Send some data on a RAW or UDP pcb contained in a netconn

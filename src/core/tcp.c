@@ -2667,7 +2667,8 @@ tcp_ext_arg_invoke_callbacks_destroyed(struct tcp_pcb_ext_args *ext_args)
  * pcb has not been called yet!
  */
 err_t
-tcp_ext_arg_invoke_callbacks_passive_open(struct tcp_pcb_listen *lpcb, struct tcp_pcb *cpcb)
+tcp_ext_arg_invoke_callbacks_passive_open(struct tcp_pcb_listen *lpcb, struct tcp_pcb *cpcb,
+                                          const struct pbuf *p)
 {
   int i;
   LWIP_ASSERT("lpcb != NULL", lpcb != NULL);
@@ -2677,6 +2678,12 @@ tcp_ext_arg_invoke_callbacks_passive_open(struct tcp_pcb_listen *lpcb, struct tc
     if (lpcb->ext_args[i].callbacks != NULL) {
       if (lpcb->ext_args[i].callbacks->passive_open != NULL) {
         err_t err = lpcb->ext_args[i].callbacks->passive_open((u8_t)i, lpcb, cpcb);
+        if (err != ERR_OK) {
+          return err;
+        }
+      }
+      if (lpcb->ext_args[i].callbacks->passive_open_with_packet != NULL) {
+        err_t err = lpcb->ext_args[i].callbacks->passive_open_with_packet((u8_t)i, lpcb, cpcb, p);
         if (err != ERR_OK) {
           return err;
         }

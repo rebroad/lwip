@@ -92,7 +92,7 @@ static err_t tcp_process(struct tcp_pcb *pcb);
 static void tcp_receive(struct tcp_pcb *pcb);
 static void tcp_parseopt(struct tcp_pcb *pcb);
 
-static void tcp_listen_input(struct tcp_pcb_listen *pcb);
+static void tcp_listen_input(struct tcp_pcb_listen *pcb, const struct pbuf *p);
 static void tcp_timewait_input(struct tcp_pcb *pcb);
 
 static int tcp_input_delayed_close(struct tcp_pcb *pcb);
@@ -377,7 +377,7 @@ tcp_input(struct pbuf *p, struct netif *inp)
                                      tcphdr_opt1len, tcphdr_opt2, p) == ERR_OK)
 #endif
       {
-        tcp_listen_input(lpcb);
+        tcp_listen_input(lpcb, p);
       }
       pbuf_free(p);
       return;
@@ -627,7 +627,7 @@ tcp_input_delayed_close(struct tcp_pcb *pcb)
  *       involved is passed as a parameter to this function
  */
 static void
-tcp_listen_input(struct tcp_pcb_listen *pcb)
+tcp_listen_input(struct tcp_pcb_listen *pcb, const struct pbuf *p)
 {
   struct tcp_pcb *npcb;
   u32_t iss;
@@ -709,7 +709,7 @@ tcp_listen_input(struct tcp_pcb_listen *pcb)
     MIB2_STATS_INC(mib2.tcppassiveopens);
 
 #if LWIP_TCP_PCB_NUM_EXT_ARGS
-    if (tcp_ext_arg_invoke_callbacks_passive_open(pcb, npcb) != ERR_OK) {
+    if (tcp_ext_arg_invoke_callbacks_passive_open(pcb, npcb, p) != ERR_OK) {
       tcp_abandon(npcb, 0);
       return;
     }

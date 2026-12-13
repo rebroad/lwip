@@ -220,6 +220,12 @@ struct pbuf {
   /** For incoming packets, this contains the input netif's index */
   u8_t if_idx;
 
+  /** Authenticated ZeroTier origin NodeID, or zero when unavailable. */
+  uint64_t authenticated_peer_node_id;
+
+  /** Observed ZeroTier hop count; meaningful when authenticated_peer_node_id is non-zero. */
+  unsigned int authenticated_peer_hops;
+
   /** In case the user needs to store data custom data on a pbuf */
   LWIP_PBUF_CUSTOM_DATA
 };

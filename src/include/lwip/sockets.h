@@ -577,6 +577,8 @@ int lwip_accept(int s, struct sockaddr *addr, socklen_t *addrlen);
 int lwip_bind(int s, const struct sockaddr *name, socklen_t namelen);
 int lwip_shutdown(int s, int how);
 int lwip_getpeername (int s, struct sockaddr *name, socklen_t *namelen);
+/** Get authenticated ZeroTier origin and observed route hops for a TCP socket; node_id zero means unavailable. */
+int lwip_getpeerinfo(int s, uint64_t *peer_node_id, unsigned int *observed_hops);
 int lwip_getsockname (int s, struct sockaddr *name, socklen_t *namelen);
 int lwip_getsockopt (int s, int level, int optname, void *optval, socklen_t *optlen);
 int lwip_setsockopt (int s, int level, int optname, const void *optval, socklen_t optlen);
